@@ -1,0 +1,47 @@
+cff-version: 1.2.0
+message: "If you use this software or its results in your work, please cite it using the metadata below."
+title: "Extrapolation-aware machine-learning screening of ionic liquids for thiol pre-removal in biological desulfurization"
+abstract: "Research code for H2S-in-ionic-liquid solubility modeling, LOIO-CV extrapolation assessment, Tier-Range-LOIO virtual screening, and COSMO-RS absorption/regeneration process screening."
+version: 1.0.0
+date-released: 2026-12-09
+authors:
+  - family-names: Li
+    given-names: Le
+    affiliation: "School of Energy Materials and Chemical Engineering, Hefei University"
+  - family-names: Hou
+    given-names: Xiaojing
+    affiliation: "School of Energy Materials and Chemical Engineering, Hefei University"
+  - family-names: Chen
+    given-names: Jingyi
+    affiliation: "School of Energy Materials and Chemical Engineering, Hefei University"
+  - family-names: Zhu
+    given-names: Sane
+    affiliation: "School of Energy Materials and Chemical Engineering, Hefei University"
+  - family-names: Yang
+    given-names: Wei
+    affiliation: "School of Energy Materials and Chemical Engineering, Hefei University"
+  - family-names: Hu
+    given-names: Kunhong
+    affiliation: "School of Energy Materials and Chemical Engineering, Hefei University"
+  - family-names: Chen
+    given-names: Yunyi
+    affiliation: "Institute of Process Engineering, Chinese Academy of Sciences"
+  - family-names: Yang
+    given-names: Maohua
+    affiliation: "Institute of Process Engineering, Chinese Academy of Sciences"
+  - family-names: Xing
+    given-names: Jianmin
+    affiliation: "Institute of Process Engineering, Chinese Academy of Sciences; College of Chemical Engineering, University of Chinese Academy of Sciences"
+  - family-names: Chen
+    given-names: Zheng
+    affiliation: "School of Energy Materials and Chemical Engineering, Hefei University"
+keywords:
+  - machine learning
+  - ionic liquids
+  - hydrogen sulfide
+  - thiol removal
+  - biological desulfurization
+  - LOIO-CV
+  - virtual screening
+  - COSMO-RS
+license: MIT
