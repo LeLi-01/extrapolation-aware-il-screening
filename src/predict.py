@@ -1,10 +1,8 @@
 import numpy as np
 import joblib
 import pandas as pd
-
 from preprocess import cation_smiles, anion_smiles
 from preprocess import compute_descriptors
-
 from pathlib import Path
 
 
@@ -46,10 +44,6 @@ def main():
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
     OUTPUTS_DIR.mkdir(parents=True, exist_ok=True)
 
-
-    # =========================================================================
-    # 虚拟筛选：全组合扫描，四模型共识预测 + 分级置信度
-    # =========================================================================
     print("\n" + "=" * 80)
     print("=== 虚拟筛选：全组合扫描 ===")
     print("=" * 80)
@@ -118,20 +112,16 @@ def main():
     anion_desc = compute_descriptors(all_anion_smiles)
 
     # ========== 批量预测 ==========
-    tier_labels = {1: "高", 2: "中等", 3: "低", 4: "极低"}
+    tier_labels = {1: "保守外推", 2: "类似物支持", 3: "较高风险", 4: "高风险"}
     tier_explanations = {
-        1: "阴阳离子均在训练集出现（分别出现），历史LOIO-CV表现良好",
-        2: "新阴离子TFA，有化学类似物（羧酸根家族：OAc, L-lactate, CH3CH2CO2）",
-        3: "新阴离子SCN，化学类似物有限（仅与TFSI/TfO共享S原子）",
-        4: "新阴离子DCN，无化学类似物，EtSO4前车之鉴（R^2=-82），预测仅供参考",
+        1: "训练集内离子的新组合（保守外推）",
+        2: "新阴离子TFA，含明确结构类似物（羧酸根家族：OAc、L-lactate、CH3CH2CO2）",
+        3: "新阴离子SCN，化学类似物有限",
+        4: "新阴离子DCN，无已知类似物（高风险外推）",
     }
 
     all_vs_results = {}
     for T_cond, P_cond in [(303.15, 1.0), (313.15, 1.0)]:
-        print(f"\n{'='*80}")
-        print(f"=== 虚拟筛选结果: T={T_cond}K, P={P_cond}bar ===")
-        print(f"{'='*80}")
-
         results = []
         for cat, ani, tier in all_pool:
             il_short = f"[{cation_short[cat]}][{anion_short[ani]}]"
@@ -175,87 +165,84 @@ def main():
                 continue
             top3 = tier_df.head(3)
             top3_str = ", ".join(f"{r['IL']}({r['Mean']:.4f})" for _, r in top3.iterrows())
-            print(f"  Tier {tier} ({tier_labels[tier]}置信度): {n} ILs")
+            n_small = (tier_df["Range"] <= 0.05).sum()
+            n_moderate = ((tier_df["Range"] > 0.05) & (tier_df["Range"] <= 0.15)).sum()
+            n_large = (tier_df["Range"] > 0.15).sum()
+            print(f"  Tier {tier}（{tier_labels[tier]}）: {n} ILs")
             print(f"    依据: {tier_explanations[tier]}")
             print(f"    Mean范围: [{tier_df['Mean'].min():.4f}, {tier_df['Mean'].max():.4f}], "
-                  f"Range中位数: {tier_df['Range'].median():.4f}, "
-                  f"Range>0.15: {(tier_df['Range']>0.15).sum()}/{n}")
+                  f"Range中位数: {tier_df['Range'].median():.4f}")
+            print(f"    Range分级: ≤0.05 小分歧 {n_small} / 0.05–0.15 中等分歧 {n_moderate} / >0.15 大分歧 {n_large}")
             print(f"    Top 3: {top3_str}")
-
-        # --- Tier 1 高共识推荐 ---
-        tier1_df = vs_df[vs_df["Tier"] == 1].copy()
-        tier1_consensus = tier1_df[tier1_df["Range"] < 0.10].sort_values("Mean", ascending=False)
-        print(f"\n--- Tier 1 高共识推荐 (Range < 0.10, n={len(tier1_consensus)}) ---")
-        if len(tier1_consensus) > 0:
-            for i, (_, r) in enumerate(tier1_consensus.head(10).iterrows(), 1):
-                print(f"  {i}. {r['IL']:<22} Mean={r['Mean']:.4f}  Range={r['Range']:.4f}")
-        else:
-            print("  (无满足条件的IL)")
 
         vs_df.to_csv(OUTPUTS_DIR / f'virtual_screening_full_{int(T_cond)}K.csv', index=False, encoding='utf-8-sig')
         print(f"\n已保存: virtual_screening_full_{int(T_cond)}K.csv ({len(vs_df)} ILs)")
         all_vs_results[T_cond] = vs_df
 
-    # ========== 6. 综合推荐 ==========
-    print(f"\n{'='*80}")
-    print("=== 虚拟筛选综合推荐 ===")
-    print(f"{'='*80}")
+    # ========== 候选推荐（Tier–Range–LOIO 顺序条件，Table 6/7）==========
+    print("\n" + "=" * 60)
+    print("=== 候选推荐（Tier–Range–LOIO，顺序条件）===")
+    print("=" * 60)
     print("""
-    评价框架:
-      无实验真值，用三个正交维度评估预测可信度:
-      1. Tier (1-4): LOIO-CV校准的化学覆盖置信度
-      2. Range (Max-Min): 四模型分歧，<0.05=一致, 0.05-0.15=可接受, >0.15=分歧大
-      3. 跨温度趋势: 升温->溶解度下降 (物理合理)
-    
-    推荐策略:
-      第一优先: Tier 1 + Range < 0.10 的 Top 候选
-      第二优先: Tier 1 + Range 0.10-0.15, 结合跨温度趋势判断
-      不推荐: Tier 3-4 + Range > 0.15, 仅作方法演示
+    决策规则（顺序条件，非加权打分）:
+      1. Tier     —— 化学空间分级（阴离子优先、阳离子次之）
+      2. Range    —— Δx≤0.05 小分歧 / 0.05<Δx≤0.15 中等分歧 / Δx>0.15 大分歧
+      3. LOIO回测 —— 参考 IL 逐IL R²（≥0.8 强证据 / 0~0.8 有限 / <0 历史失败 / 无参考 证据不足）
+    结论: Tier1 + Range小 + 强参考证据 → 推荐；
+          Tier2 + Range≤中等 + 正向参考 → 次级推荐；
+          参考 R²<0 → 即使预测溶解度高也降级；Range大或无参考 → 不直接推荐。
     """)
 
-    # 跨温度一致性
-    print("--- 跨温度趋势 (303K -> 313K) ---")
-    if 303.15 in all_vs_results and 313.15 in all_vs_results:
-        df303 = all_vs_results[303.15].set_index("IL")
-        df313 = all_vs_results[313.15].set_index("IL")
-        common_ils = df303.index.intersection(df313.index)
-        deltas = []
-        for il in common_ils:
-            d = df313.loc[il, "Mean"] - df303.loc[il, "Mean"]
-            deltas.append(d)
-        n_increase = sum(1 for d in deltas if d > 0)
-        n_decrease = sum(1 for d in deltas if d < 0)
-        print(f"  {len(common_ils)} ILs: {n_decrease} 溶解度随升温下降(物理合理), "
-              f"{n_increase} 上升(异常)")
-        print(f"  Delta Mean范围: [{min(deltas):+.4f}, {max(deltas):+.4f}]")
-        # 标记异常IL
-        bad_mask = [d > 0.01 for d in deltas]
-        if any(bad_mask):
-            print(f"  异常IL (>0.01上升):")
-            for il, d in zip(common_ils, deltas):
-                if d > 0.01:
-                    print(f"    {il}: Delta={d:+.4f}")
+    vs303 = all_vs_results[303.15]
 
-    # 终推荐
-    tier1_final = all_vs_results[303.15][all_vs_results[303.15]["Tier"] == 1]
-    tier1_best = tier1_final[tier1_final["Range"] < 0.10].sort_values("Mean", ascending=False)
-    print(f"\n=== 最终推荐 (Tier 1 + Range < 0.10) ===")
-    if len(tier1_best) >= 3:
-        top3 = tier1_best.head(3)
-        for i, (_, r) in enumerate(top3.iterrows(), 1):
-            print(f"  {i}. {r['IL']}: Mean={r['Mean']:.4f}, Range={r['Range']:.4f} "
-                  f"(XGB={r['XGBoost']:.4f}, RF={r['RF']:.4f}, SVR={r['SVR']:.4f}, GPR={r['GPR']:.4f})")
-    else:
-        print("  不足3个高共识候选，放宽至 Range < 0.15")
-        tier1_relaxed = tier1_final[tier1_final["Range"] < 0.15].sort_values("Mean", ascending=False)
-        for i, (_, r) in enumerate(tier1_relaxed.head(5).iterrows(), 1):
-            print(f"  {i}. {r['IL']}: Mean={r['Mean']:.4f}, Range={r['Range']:.4f}")
-    print("=" * 80)
+    print("--- 满足 Tier + Range 两个自动判据的候选（进入人工 LOIO 回测）---")
+    t1_small = vs303[(vs303["Tier"] == 1) & (vs303["Range"] <= 0.05)].sort_values("Mean", ascending=False)
+    print(f"  Tier 1 且 Range≤0.05: {len(t1_small)} 个")
+    for _, r in t1_small.iterrows():
+        print(f"    {r['IL']:<22} Range={r['Range']:.4f}  Mean={r['Mean']:.4f}")
+    t2_moderate = vs303[(vs303["Tier"] == 2) & (vs303["Range"] <= 0.15)].sort_values("Mean", ascending=False)
+    print(f"  Tier 2 且 Range≤0.15: {len(t2_moderate)} 个")
+    for _, r in t2_moderate.iterrows():
+        print(f"    {r['IL']:<22} Range={r['Range']:.4f}  Mean={r['Mean']:.4f}")
 
-    # ========== 主模型推荐（加权评分）==========
+    print("""
+    --- LOIO-CV 回测---
+    回测需为候选指定化学结构最相似的参考 IL（阴离子、阳离子），
+    参考 IL 的逐 IL R2 直接读取自 outputs/loio_cv_XGBoost_per_il.csv（evaluate.py 生成），
+    """)
+
+    il_id_by_pair = {
+        (row["Cation"], row["Anion"]): row["IL_ID"]
+        for _, row in df[["Cation", "Anion", "IL_ID"]].drop_duplicates().iterrows()
+    }
+    xgb_r2 = loio_fold_results["XGBoost"].set_index("IL_ID")["R2"]
+
+    def ref_r2(cation, anion):
+        il_id = il_id_by_pair.get((cation, anion))
+        return None if il_id is None else xgb_r2.get(il_id)
+
+    # (候选, [(参考阳离子, 参考阴离子), ...], 论文Table7结论)
+    representative = [
+        ("[HMIM][L-lactate]", [("EMIM or C2MIm", "L-lactate")], "推荐"),
+        ("[BMIM][L-lactate]", [("EMIM or C2MIm", "L-lactate")], "推荐"),
+        ("[HMIM][CH3CH2CO2]", [("EMIM or C2MIm", "CH3CH2CO2")], "降级（参考R²<0，需验证）"),
+        ("[BMIM][TFA]", [("EMIM or C2MIm", "OAc or CH3COO"),
+                         ("EMIM or C2MIm", "L-lactate")], "次级推荐"),
+        ("[HMIM][DCN]", [], "不推荐（Tier4、Range大、无参考类似物）"),
+    ]
+    print(f"  {'候选':<22} {'参考IL':<32} {'参考R²':>10}  结论")
+    for cand, refs, verdict in representative:
+        if not refs:
+            print(f"  {cand:<22} {'—':<32} {'—':>10}  {verdict}")
+            continue
+        ref_names = " / ".join(f"[{cation_short[rc]}][{anion_short[ra]}]" for rc, ra in refs)
+        r2_vals = [ref_r2(rc, ra) for rc, ra in refs]
+        r2_str = "-".join(f"{v:.2f}" if v is not None else "—" for v in r2_vals)
+        print(f"  {cand:<22} {ref_names:<32} {r2_str:>10}  {verdict}")
+
+    # ========== 主模型推荐==========
     print("\n" + "="*60)
-    print("=== 主模型推荐（加权评分）===")
-    print("="*60)
+    print("=== 主模型推荐===")
 
     # 逐IL汇总指标
     per_il_stats = {}
