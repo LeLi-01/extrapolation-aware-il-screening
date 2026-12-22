@@ -1,9 +1,10 @@
+
 cff-version: 1.2.0
-message: "If you use this software or its results in your work, please cite it using the metadata below."
+message: "If you use this software or its results in your work, please cite the associated publication."
 title: "Extrapolation-aware machine-learning screening of ionic liquids for thiol pre-removal in biological desulfurization"
 abstract: "Research code for H2S-in-ionic-liquid solubility modeling, LOIO-CV extrapolation assessment, Tier-Range-LOIO virtual screening, and COSMO-RS absorption/regeneration process screening."
-version: 1.0.0
-date-released: 2026-12-09
+version: 1.0.1
+repository-code: "https://github.com/LeLi-01/extrapolation-aware-il-screening"
 authors:
   - family-names: Li
     given-names: Le
@@ -45,3 +46,31 @@ keywords:
   - virtual screening
   - COSMO-RS
 license: MIT
+
+preferred-citation:
+  type: article
+  title: "Extrapolation-aware machine-learning screening of ionic liquids for thiol pre-removal in biological desulfurization"
+  authors:
+    - family-names: Li
+      given-names: Le
+    - family-names: Hou
+      given-names: Xiaojing
+    - family-names: Chen
+      given-names: Jingyi
+    - family-names: Zhu
+      given-names: Sane
+    - family-names: Yang
+      given-names: Wei
+    - family-names: Hu
+      given-names: Kunhong
+    - family-names: Chen
+      given-names: Yunyi
+    - family-names: Yang
+      given-names: Maohua
+    - family-names: Xing
+      given-names: Jianmin
+    - family-names: Chen
+      given-names: Zheng
+  journal: Chemical Engineering Science
+  year: 2026
+  doi: "10.1016/j.ces.2026.125983"
