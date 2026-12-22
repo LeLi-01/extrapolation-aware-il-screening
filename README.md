@@ -1,5 +1,5 @@
 # Extrapolation-aware machine-learning screening of ionic liquids 
-
+[![DOI](https://img.shields.io/badge/DOI-10.1016%2Fj.ces.2026.125983-blue)](https://doi.org/10.1016/j.ces.2026.125983)
 面向硫醇前置脱除场景，构建基于H<sub>2</sub>S–IL数据的机器学习预测、外推可靠性评估与候选离子液体虚拟筛选流程。
 
 ## 1、项目背景
