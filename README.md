@@ -1,4 +1,5 @@
 # Extrapolation-aware machine-learning screening of ionic liquids for thiol pre-removal in biological desulfurization
+[![DOI](https://img.shields.io/badge/DOI-10.1016%2Fj.ces.2026.125983-blue)](https://doi.org/10.1016/j.ces.2026.125983)
 
 [中文说明](README.zh-CN.md) · [Citation](#citation) · [License](#license)
 
